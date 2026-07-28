@@ -4,6 +4,8 @@ Turn any document into an audiobook for personal listening — one MP3 per chapt
 
 Built because I wanted to listen to my own self-published books during commutes, and every existing option either sounded robotic or charged per word. It has since grown into a general "make audio of my notes" tool.
 
+![docx2audio](docx2audio-1.png)
+
 ## Features
 
 - **Three-step GUI** anyone can use: pick a document, pick a voice, press create. Progress bar, plain-language status, and an "open folder" button when done. Interface in Swedish or English (toggle in the top-right corner).
@@ -11,6 +13,8 @@ Built because I wanted to listen to my own self-published books during commutes,
 - **Handles documents without headings.** If no Heading 1 exists it tries Heading 2, then 3; a document with no headings at all becomes one audio file named after the document. Notes just work.
 - **Skips what makes bad listening.** Code blocks (detected via background shading or monospace fonts in Word, ``` fences in Markdown) are replaced with a short spoken marker instead of being spelled out character by character. Tables are skipped by default. Figure captions are rewritten. Markdown list markers, links and formatting are cleaned away.
 - **Friendly voice picker.** Voices appear as "Svenska – Sofie (kvinna)" or "English, GB – Ryan (male)", not as locale codes. 300+ voices in 70+ languages, with a built-in offline fallback list if the online catalogue can't be fetched.
+
+  ![Voice picker](docx2audio-2.png)
 - **Audiobook-ready output.** The MP3s land in a new folder next to your document, named `<document>_ljudbok` (changeable under Advanced) — the GUI's "open folder" button takes you straight there. Files are numbered `01 - Chapter title.mp3`, `02 - …` and ID3-tagged (album, title, track, author) so audiobook players sort chapters correctly and remember your position.
 - **Advanced options** (collapsed by default): output folder, speech rate, skip chapters/sections by name, author tag, read tables aloud.
 
