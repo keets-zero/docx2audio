@@ -291,9 +291,70 @@ def safe_filename(name: str, maxlen: int = 60) -> str:
 
 # ----------------------------------------------------------------- synthesis
 
-async def synthesize(text: str, voice: str, rate: str, out_path: Path):
+CHUNK_CHARS = 1200   # small requests survive Edge TTS's flaky service far better
+
+
+def split_chunks(text: str, limit: int = CHUNK_CHARS) -> list[str]:
+    """Split on paragraphs, then sentences, so each request stays short."""
+    pieces: list[str] = []
+    for para in re.split(r"\n\s*\n", text):
+        para = para.strip()
+        if not para:
+            continue
+        if len(para) <= limit:
+            pieces.append(para)
+            continue
+        for sent in re.split(r"(?<=[.!?:;])\s+", para):
+            while len(sent) > limit:               # one very long sentence
+                cut = sent.rfind(" ", 0, limit)
+                cut = cut if cut > 0 else limit
+                pieces.append(sent[:cut]); sent = sent[cut:].lstrip()
+            if sent:
+                pieces.append(sent)
+    chunks: list[str] = []
+    for p in pieces:
+        if chunks and len(chunks[-1]) + len(p) + 2 <= limit:
+            chunks[-1] += "\n\n" + p
+        else:
+            chunks.append(p)
+    return chunks
+
+
+async def _synth_chunk(text: str, voice: str, rate: str, tries: int,
+                       progress) -> bytes:
     import edge_tts
-    await edge_tts.Communicate(text, voice, rate=rate).save(str(out_path))
+    for attempt in range(1, tries + 1):
+        try:
+            audio = bytearray()
+            comm = edge_tts.Communicate(text, voice, rate=rate)
+            async for part in comm.stream():
+                if part["type"] == "audio":
+                    audio += part["data"]
+            if not audio:
+                raise RuntimeError("empty audio")
+            return bytes(audio)
+        except Exception as e:
+            if attempt == tries:
+                raise RuntimeError(f"Edge TTS gav upp efter {tries} försök: {e}") from e
+            wait = min(2 * attempt, 30)
+            if attempt % 5 == 0:
+                progress(f"    tjänsten nekar, försöker igen ({attempt}/{tries}) ...")
+            await asyncio.sleep(wait)
+
+
+async def synthesize(text: str, voice: str, rate: str, out_path: Path,
+                     tries: int = 40, progress=lambda m: None):
+    """Edge TTS often drops the connection (close code 1006) - on long texts
+    almost always. Send short chunks, retry each one, join the MP3 frames,
+    and never leave a half-written file behind."""
+    tmp = out_path.with_suffix(".part")
+    try:
+        with open(tmp, "wb") as f:
+            for chunk in split_chunks(text):
+                f.write(await _synth_chunk(chunk, voice, rate, tries, progress))
+        tmp.replace(out_path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def tag_mp3(path: Path, opt: Options, title: str, track: int, total: int):
@@ -339,8 +400,12 @@ def convert(docx_path: str | Path, out_dir: str | Path, opt: Options,
             break
         text = clean_for_tts(ch.text)
         fname = out / f"{i:02d} - {safe_filename(ch.title)}.mp3"
+        if fname.exists() and fname.stat().st_size > 0:
+            progress(f"[{i:02d}/{total}] {ch.title}  (finns redan, hoppar över)")
+            written.append(fname)
+            continue
         progress(f"[{i:02d}/{total}] {ch.title}  ({ch.words} words, ~{ch.minutes:.0f} min)")
-        asyncio.run(synthesize(text, opt.voice, opt.rate, fname))
+        asyncio.run(synthesize(text, opt.voice, opt.rate, fname, progress=progress))
         tag_mp3(fname, opt, ch.title, i, total)
         written.append(fname)
     return written

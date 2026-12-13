@@ -6,6 +6,8 @@ Built because I wanted to listen to my own self-published books during commutes,
 
 ![docx2audio](docx2audio-1.png)
 
+**[Download the Windows exe](https://github.com/keets-zero/docx2audio/releases/latest)** — no Python or installation needed, just double-click.
+
 ## Features
 
 - **Three-step GUI** anyone can use: pick a document, pick a voice, press create. Progress bar, plain-language status, and an "open folder" button when done. Interface in Swedish or English (toggle in the top-right corner).
@@ -36,6 +38,8 @@ python docx2audio.py --list-voices en               # list voices per language
 ```
 
 ## Build a standalone .exe (Windows)
+
+A prebuilt exe is available under [Releases](https://github.com/keets-zero/docx2audio/releases/latest). To build it yourself:
 
 ```
 python -m pip install pyinstaller
